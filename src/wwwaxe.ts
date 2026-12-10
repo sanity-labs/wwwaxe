@@ -22,7 +22,7 @@ export interface WwwaxeOptions {
   keepIds?: boolean
   /** Keep class attributes (default: false) */
   keepClasses?: boolean
-  /** Keep aria-hidden elements (default: false) */
+  /** Ignore aria-hidden="true" when deciding whether an element is hidden (default: false) */
   keepAriaHidden?: boolean
   /** Convert HTML tags to markdown syntax for token efficiency (default: true) */
   markdown?: boolean
@@ -1176,6 +1176,7 @@ function leaveNode(
     if (!label) return null
     const role = node.attribs.role?.trim().toLowerCase() ?? ''
     if (!ARIA_LABEL_FALLBACK_TAGS.has(tag) && !ARIA_LABEL_FALLBACK_ROLES.has(role)) return null
+    delete node.attribs['aria-label']
     setChildren(node, [new Text(label)])
   }
   return node

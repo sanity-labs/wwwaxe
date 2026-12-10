@@ -516,15 +516,13 @@ describe('hidden-content rules, one test per rule', () => {
 describe('aria-label fallbacks', () => {
   const sizes = ['XXS', 'XS', 'S', 'M', 'L', 'XL', '2X', '3X', '4X']
 
-  for (const core of [true, false]) {
-    it(`keeps Headless UI size swatches as Markdown list items (core: ${core})`, () => {
+  for (const options of [{ core: true }, { core: false }, { core: true, keepIds: false }]) {
+    it(`keeps Headless UI size swatches as Markdown list items (${JSON.stringify(options)})`, () => {
       const swatches = sizes.map(
         (size) =>
-          `<li aria-label="Size: ${size}" role="radio" aria-checked="false" tabindex="-1"><span aria-hidden="true"><span>${size}</span></span></li>`,
+          `<li id="size-${size}" aria-label="Size: ${size}" role="radio" aria-checked="false" tabindex="-1"><span aria-hidden="true"><span>${size}</span></span></li>`,
       )
-      const text = wwwaxe(`<main><ul role="radiogroup">${swatches.join('')}</ul></main>`, {
-        core,
-      })
+      const text = wwwaxe(`<main><ul role="radiogroup">${swatches.join('')}</ul></main>`, options)
       expect(text).toContain(sizes.map((size) => `- Size: ${size}`).join('\n'))
     })
   }
@@ -536,10 +534,9 @@ describe('aria-label fallbacks', () => {
     )
   })
 
-  it('keeps readable labels on standalone widgets and buttons', () => {
-    expect(wwwaxe('<div role="radio" aria-label="Size: XXS"></div>')).toContain('>Size: XXS</div>')
-    expect(wwwaxe('<button aria-label="Add to bag"><svg></svg></button>')).toContain(
-      '>Add to bag</button>',
+  it('keeps readable labels on icon-only buttons', () => {
+    expect(wwwaxe('<button aria-label="Add to bag"><svg></svg></button>')).toBe(
+      '<button>Add to bag</button>',
     )
   })
 
@@ -555,13 +552,18 @@ describe('aria-label fallbacks', () => {
       'switch',
       'tab',
     ]) {
-      expect(wwwaxe(`<span role="${role}" aria-label="Label"></span>`)).toContain('>Label</span>')
+      expect(wwwaxe(`<span role="${role}" aria-label="Label"></span>`)).toBe(
+        `<span role="${role}">Label</span>`,
+      )
     }
   })
 
-  it('keeps a control and its fallback text in HTML mode', () => {
+  it('moves the label into the text in HTML mode rather than repeating it', () => {
     expect(wwwaxe('<a href="/x" aria-label="Home"><svg></svg></a>', { markdown: false })).toBe(
-      '<a href="/x" aria-label="Home">Home</a>',
+      '<a href="/x">Home</a>',
+    )
+    expect(wwwaxe('<div role="radio" aria-label="Size: XXS"></div>')).toBe(
+      '<div role="radio">Size: XXS</div>',
     )
   })
 
