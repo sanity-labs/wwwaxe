@@ -35,7 +35,6 @@ describe('real pages with the default options', () => {
     expect(Object.keys(recorded.outputs).sort()).toEqual([...PAGES].sort())
   })
 
-  // Linear edits and the depth limit must not change a normal page's text.
   for (const path of PAGES) {
     it(`${path}: the same text as the recorded baseline, byte for byte`, () => {
       const html = page(path)

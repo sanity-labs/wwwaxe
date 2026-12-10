@@ -240,6 +240,8 @@ describe('hidden-content rules', () => {
   for (const [path, hide] of [
     ['aria-hidden', 'aria-hidden="true"'],
     ['display:none', 'style="display:none"'],
+    ['hidden', 'hidden'],
+    ['visibility:hidden', 'style="visibility: hidden"'],
   ]) {
     it(`keeps answers with a related-links nav, but not nav-only drawers (${path})`, () => {
       const text = convert(
@@ -434,21 +436,62 @@ describe('hidden-content rules, one test per rule', () => {
     expect(text).not.toContain('.x{}')
   })
 
-  it('keeps dropping visibility:hidden and the hidden attribute, even on disclosure panels', () => {
-    const text = convert(
-      `<button aria-controls="a">One</button><div id="a" style="visibility:hidden"><p>Invisible panel copy.</p></div>
-       <button aria-controls="b">Two</button><div id="b" style="visibility: hidden"><p>Spaced invisible copy.</p></div>
-       <button aria-controls="c">Three</button><div id="c" hidden><p>Hidden attribute panel copy.</p></div>`,
-    )
-    for (const gone of ['Invisible panel', 'Spaced invisible', 'Hidden attribute panel']) {
-      expect(text).not.toContain(gone)
-    }
-  })
+  for (const core of [true, false]) {
+    it(`keeps a Headless UI tab panel with both hidden and display:none (core: ${core})`, () => {
+      const text = convert(
+        '<div role="tabpanel" hidden="" style="display:none"><p>Fabric, care instructions, and fit information for this garment.</p></div>',
+        { core },
+      )
+      expect(text).toContain('<div role="tabpanel">')
+      expect(text).toContain('Fabric, care instructions, and fit information for this garment.')
+      expect(text).not.toContain('display:none')
+      expect(text).not.toContain(' hidden')
+    })
+  }
 
-  it('keeps every aria-hidden element with keepAriaHidden, as before', () => {
-    const html = `<div class="menu" aria-hidden="true"><a href="/a">Menu entry one</a></div>`
+  for (const hide of ['hidden', 'style="visibility:hidden"']) {
+    it(`keeps text in controlled panels, tab panels, regions, and details (${hide})`, () => {
+      const text = convert(
+        `<button aria-controls="a">One</button><div id="a" ${hide}><p>Controlled panel copy.</p></div>
+         <div role="tabpanel" ${hide}><p>Tab panel copy.</p></div>
+         <div role="region" ${hide}><p>Region panel copy.</p></div>
+         <details><summary>More</summary><div ${hide}><p>Details panel copy.</p></div></details>`,
+      )
+      for (const kept of ['Controlled panel', 'Tab panel', 'Region panel', 'Details panel']) {
+        expect(text).toContain(`${kept} copy.`)
+      }
+    })
+
+    it(`still drops non-disclosure blocks and panels without text (${hide})`, () => {
+      const popups = ['dialog', 'alertdialog', 'menu', 'menubar', 'listbox', 'tooltip']
+        .map((role) => `<div id="${role}" role="${role}" ${hide}>Unwanted popup</div>`)
+        .join('')
+      const text = convert(
+        `<p>Visible copy</p>
+         <button aria-controls="dialog alertdialog menu menubar listbox tooltip modal">Open</button>
+         ${popups}
+         <div id="modal" aria-modal="true" ${hide}>Unwanted modal</div>
+         <div ${hide}>Unwanted generic copy</div>
+         <div role="region" aria-label="Cookie consent" ${hide}>Unwanted consent copy</div>
+         <div role="tabpanel" ${hide}></div>
+         <div role="tabpanel" ${hide}><img src="/unwanted-image.jpg" alt="Photo"></div>`,
+      )
+      expect(text).toContain('Visible copy')
+      expect(text).not.toContain('Unwanted')
+      expect(text).not.toContain('unwanted-image.jpg')
+      expect(text).not.toContain('role="tabpanel"')
+    })
+  }
+
+  it('ignores aria-hidden, but not other hiding mechanisms, with keepAriaHidden', () => {
+    const html = `<div class="menu" aria-hidden="true"><a href="/a">Menu entry one</a></div>
+      <p aria-hidden="true" hidden>Unwanted attribute copy</p>
+      <p aria-hidden="true" style="display:none">Unwanted display copy</p>
+      <p aria-hidden="true" style="visibility:hidden">Unwanted visibility copy</p>`
     expect(convert(html)).not.toContain('Menu entry one')
-    expect(convert(html, { keepAriaHidden: true })).toContain('Menu entry one')
+    const text = convert(html, { keepAriaHidden: true })
+    expect(text).toContain('Menu entry one')
+    expect(text).not.toContain('Unwanted')
   })
 
   it('applies the same rules in core mode', () => {
@@ -467,5 +510,79 @@ describe('hidden-content rules, one test per rule', () => {
        <div><div><div id="inner" aria-hidden="true"><p>Nested panel copy.</p></div></div></div>`,
     )
     expect(text).toContain('Nested panel copy.')
+  })
+})
+
+describe('aria-label fallbacks', () => {
+  const sizes = ['XXS', 'XS', 'S', 'M', 'L', 'XL', '2X', '3X', '4X']
+
+  for (const options of [{ core: true }, { core: false }, { core: true, keepIds: false }]) {
+    it(`keeps Headless UI size swatches as Markdown list items (${JSON.stringify(options)})`, () => {
+      const swatches = sizes.map(
+        (size) =>
+          `<li id="size-${size}" aria-label="Size: ${size}" role="radio" aria-checked="false" tabindex="-1"><span aria-hidden="true"><span>${size}</span></span></li>`,
+      )
+      const text = wwwaxe(`<main><ul role="radiogroup">${swatches.join('')}</ul></main>`, options)
+      expect(text).toContain(sizes.map((size) => `- Size: ${size}`).join('\n'))
+    })
+  }
+
+  it('uses trimmed labels for ordered list items and icon-only links', () => {
+    expect(wwwaxe('<ol><li aria-label="  First item  "></li></ol>')).toBe('1. First item')
+    expect(wwwaxe('<a href="/x" aria-label="  Home  "><svg><path d="M0 0"/></svg></a>')).toBe(
+      '[Home](/x)',
+    )
+  })
+
+  it('keeps readable labels on icon-only buttons', () => {
+    expect(wwwaxe('<button aria-label="Add to bag"><svg></svg></button>')).toBe(
+      '<button>Add to bag</button>',
+    )
+  })
+
+  it('keeps fallback labels on other interactive widget roles', () => {
+    for (const role of [
+      'button',
+      'checkbox',
+      'link',
+      'menuitem',
+      'menuitemcheckbox',
+      'menuitemradio',
+      'option',
+      'switch',
+      'tab',
+    ]) {
+      expect(wwwaxe(`<span role="${role}" aria-label="Label"></span>`)).toBe(
+        `<span role="${role}">Label</span>`,
+      )
+    }
+  })
+
+  it('moves the label into the text in HTML mode rather than repeating it', () => {
+    expect(wwwaxe('<a href="/x" aria-label="Home"><svg></svg></a>', { markdown: false })).toBe(
+      '<a href="/x">Home</a>',
+    )
+    expect(wwwaxe('<div role="radio" aria-label="Size: XXS"></div>')).toBe(
+      '<div role="radio">Size: XXS</div>',
+    )
+  })
+
+  it('does not add a fallback when text or media survives', () => {
+    expect(wwwaxe('<ul><li aria-label="Size: XXS" role="radio"><span>XXS</span></li></ul>')).toBe(
+      '- XXS',
+    )
+    expect(wwwaxe('<a href="/x" aria-label="Home"><img src="/logo.png" alt="Logo"></a>')).toBe(
+      '[![Logo](/logo.png)](/x)',
+    )
+  })
+
+  it('does not promote wrapper labels, blank labels, or labels on hidden controls', () => {
+    const text = wwwaxe(
+      `<p>Visible copy</p><span aria-hidden="true">Icon</span>
+       <div aria-label="Main wrapper"></div><section aria-label="Hero"></section>
+       <nav aria-label="Breadcrumb"></nav><button aria-label="  "><svg></svg></button>
+       <button aria-hidden="true" aria-label="Hidden control"></button>`,
+    )
+    expect(text).toBe('<p>Visible copy</p>')
   })
 })

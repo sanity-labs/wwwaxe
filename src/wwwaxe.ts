@@ -22,7 +22,7 @@ export interface WwwaxeOptions {
   keepIds?: boolean
   /** Keep class attributes (default: false) */
   keepClasses?: boolean
-  /** Keep aria-hidden elements (default: false) */
+  /** Ignore aria-hidden="true" when deciding whether an element is hidden (default: false) */
   keepAriaHidden?: boolean
   /** Convert HTML tags to markdown syntax for token efficiency (default: true) */
   markdown?: boolean
@@ -274,10 +274,14 @@ function setChildren(parent: ParentNode, children: ChildNode[]): void {
   }
 }
 
-/** Whether processing would drop this element anyway, so flattening must not keep its text */
+/** Deep flattening drops hidden subtrees without checking for disclosure panels. */
 function isHiddenSubtree(el: Element): boolean {
   if (REMOVE_TAGS.has(el.tagName.toLowerCase())) return true
   if (el.attribs.hidden !== undefined || el.attribs['aria-hidden'] === 'true') return true
+  return hasInlineHiddenStyle(el)
+}
+
+function hasInlineHiddenStyle(el: Element): boolean {
   const style = el.attribs.style || ''
   return (
     style.includes('display:none') ||
@@ -1018,33 +1022,12 @@ function isDisclosurePanel(el: Element, controlledIds: Set<string>): boolean {
   return false
 }
 
-/** aria-hidden="true" hides an element unless it is a disclosure panel with text */
-function isAriaHiddenNoise(el: Element, options: ProcessingOptions): boolean {
-  if (options.keepAriaHidden || el.attribs['aria-hidden'] !== 'true') return false
-  return !(isDisclosurePanel(el, options.controlledIds) && hasVisibleText(el))
-}
-
-/** Inline display:none on a disclosure panel with text: scripts collapse these after load */
-function isScriptHiddenPanel(el: Element, options: ProcessingOptions): boolean {
-  return isDisclosurePanel(el, options.controlledIds) && hasVisibleText(el)
-}
-
-/**
- * Check if an element is hidden
- */
 function isHidden(el: Element, options: ProcessingOptions): boolean {
-  if (el.attribs.hidden !== undefined) return true
-  if (isAriaHiddenNoise(el, options)) return true
-  // Check for display:none or visibility:hidden in inline styles
-  const style = el.attribs.style || ''
-  if (
-    (style.includes('display:none') || style.includes('display: none')) &&
-    !isScriptHiddenPanel(el, options)
-  ) {
-    return true
-  }
-  if (style.includes('visibility:hidden') || style.includes('visibility: hidden')) return true
-  return false
+  const hidden =
+    el.attribs.hidden !== undefined ||
+    (!options.keepAriaHidden && el.attribs['aria-hidden'] === 'true') ||
+    hasInlineHiddenStyle(el)
+  return hidden && !(isDisclosurePanel(el, options.controlledIds) && hasVisibleText(el))
 }
 
 /**
@@ -1160,6 +1143,20 @@ function enterNode(node: Element, options: ProcessingOptions): Element | null | 
   return undefined
 }
 
+const ARIA_LABEL_FALLBACK_TAGS = new Set(['a', 'button', 'li'])
+const ARIA_LABEL_FALLBACK_ROLES = new Set([
+  'button',
+  'checkbox',
+  'link',
+  'menuitem',
+  'menuitemcheckbox',
+  'menuitemradio',
+  'option',
+  'radio',
+  'switch',
+  'tab',
+])
+
 function leaveNode(
   node: Element,
   options: ProcessingOptions,
@@ -1170,20 +1167,18 @@ function leaveNode(
   // Strip attributes on all kept elements
   stripAttributes(node, options)
 
-  // For tags not in KEEP_TAGS and not in UNWRAP_TAGS, decide based on whether
-  // they have meaningful content
-  if (!KEEP_TAGS.has(tag)) {
-    if (unwrapTags.has(tag) && !hasContentAttributes(node, options)) {
-      // Unwrap: replace element with its children (only if no meaningful attributes)
-      return node.children.length === 0 ? null : node.children
-    }
-    // Unknown tag — keep if it has content, otherwise remove
-    if (!hasMeaningfulContent(node)) return null
-    // Keep unknown tags that have content (custom elements, etc.)
+  if (!KEEP_TAGS.has(tag) && unwrapTags.has(tag) && !hasContentAttributes(node, options)) {
+    return node.children.length === 0 ? null : node.children
   }
 
-  // Remove empty structural elements (except void elements and head-level)
-  if (!VOID_ELEMENTS.has(tag) && !HEAD_ELEMENTS.has(tag) && !hasMeaningfulContent(node)) return null
+  if (!VOID_ELEMENTS.has(tag) && !HEAD_ELEMENTS.has(tag) && !hasMeaningfulContent(node)) {
+    const label = node.attribs['aria-label']?.trim()
+    if (!label) return null
+    const role = node.attribs.role?.trim().toLowerCase() ?? ''
+    if (!ARIA_LABEL_FALLBACK_TAGS.has(tag) && !ARIA_LABEL_FALLBACK_ROLES.has(role)) return null
+    delete node.attribs['aria-label']
+    setChildren(node, [new Text(label)])
+  }
   return node
 }
 
