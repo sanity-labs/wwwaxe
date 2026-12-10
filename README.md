@@ -97,7 +97,7 @@ No `<script>` or `<style>`, no `class="text-gray-700"`, no `data-*` or `onclick`
 - All `class`, `style`, `data-*`, and event handler attributes (`onclick`, `onload`, etc.)
 - Hidden elements (`hidden`, `visibility:hidden`, `display:none`, `aria-hidden="true"`), except [collapsed disclosure panels](#collapsed-disclosure-panels)
 - HTML comments
-- Empty elements with no text content or meaningful children
+- Empty elements with neither meaningful children nor an `aria-label` fallback
 - Excessive whitespace
 
 **Keeps and converts:**
@@ -107,6 +107,7 @@ No `<script>` or `<style>`, no `class="text-gray-700"`, no `data-*` or `onclick`
 - Links → `[text](href)` markdown syntax
 - Images → `![alt](src)` markdown syntax (`data:` URIs are dropped; an image with only a data URI becomes `[image: alt]` or nothing)
 - Lists → `- item` / `1. item` markdown syntax
+- List items, links, buttons, and widgets such as radios and tabs use `aria-label` as text when no meaningful child content remains
 - Bold/italic/code → `**bold**`, `*italic*`, `` `code` `` markdown syntax
 - Tables, forms, and other structural elements — kept as clean HTML with only semantic attributes
 - `id` attributes — preserved (useful for anchor links and agent navigation)
@@ -121,11 +122,11 @@ No `<script>` or `<style>`, no `class="text-gray-700"`, no `data-*` or `onclick`
 | `keepIds`            | `boolean` | `true`  | Keep `id` attributes. When `false`, ids are dropped and wrappers that only carried one are unwrapped; core mode still uses ids to pick its content element |
 | `keepClasses`        | `boolean` | `false` | Keep `class` attributes                                                                                                                                    |
 | `keepDataAttributes` | `boolean` | `false` | Keep `data-*` attributes                                                                                                                                   |
-| `keepAriaHidden`     | `boolean` | `false` | Keep every `aria-hidden="true"` element, not only disclosure panels                                                                                        |
+| `keepAriaHidden`     | `boolean` | `false` | Ignore `aria-hidden="true"` when deciding whether an element is hidden                                                                                     |
 
 ## Collapsed disclosure panels
 
-FAQ accordions and tabs are often server-rendered with the collapsed answers marked `aria-hidden="true"`, and JS-rendered pages (HTML captured after the page's scripts ran) get an inline `display: none` on them instead. Dropping those hides the answers, so wwwaxe keeps the text of a _disclosure panel_: an element with text of its own that is one of
+FAQ accordions and tabs can mark their collapsed panels with `hidden`, `aria-hidden="true"`, inline `display:none`, or inline `visibility:hidden`. wwwaxe keeps the text of a _disclosure panel_: an element with text of its own that is one of
 
 - an element whose `id` is listed in the `aria-controls` of a control that is not a menu trigger (accordion and tab panels);
 - an element with `role="tabpanel"` or `role="region"`;
@@ -135,7 +136,7 @@ A control is a menu trigger, and its panel is dropped, when it has `aria-haspopu
 
 An element is never a disclosure panel when it has `role` `dialog`, `alertdialog`, `menu`, `menubar`, `listbox` or `tooltip`, has `aria-modal="true"`, has text only inside a `nav` or `role="navigation"` (a menu drawer; an answer with a related-links `nav` still counts), or is a `region` whose `aria-label` mentions cookies or consent and that no control points to (a consent banner).
 
-Everything else that is `aria-hidden` or `display:none` is dropped as before. The `hidden` attribute and `visibility:hidden` always drop, and `keepAriaHidden: true` keeps every `aria-hidden` element.
+Other hidden elements are dropped. `keepAriaHidden: true` skips the `aria-hidden` check but does not override `hidden` or hidden inline styles.
 
 ## Core mode
 
@@ -153,7 +154,7 @@ Chrome elements removed in core mode: `<header>`, `<nav>`, `<footer>`, `<aside>`
 
 ## Large and deeply nested pages
 
-Large flat pages convert quickly: each parent's child list is rebuilt once, so a page with tens of thousands of sibling elements converts in a fraction of a second, and doubling it roughly doubles the time. Some inputs still scale worse than that: core mode looks up the target of every skip link in the whole tree, nested disclosure panels each re-check their subtree, and parsing very deep nesting is quadratic inside `htmlparser2`. A page nested so deeply that conversion overflows the stack (a PDF served as `text/html` parses into tens of thousands of unclosed tags) is converted again with everything nested deeper than 512 levels flattened into its ancestor at that depth. Block elements get a space where they start or end and inline elements don't, so words stay whole; text that would have been removed anyway (scripts, styles, `hidden`, `aria-hidden`, `display:none`, `visibility:hidden`) is dropped rather than flattened. Pages that converted before give the same text, except near the stack limit (roughly 10,000 to 16,000 levels in a worker) where whether a page overflows depends on how warmed up the process is, so the same page can come out flattened on one conversion and not on the next.
+Large flat pages convert quickly: each parent's child list is rebuilt once, so a page with tens of thousands of sibling elements converts in a fraction of a second, and doubling it roughly doubles the time. Some inputs still scale worse than that: core mode looks up the target of every skip link in the whole tree, nested disclosure panels each re-check their subtree, and parsing very deep nesting is quadratic inside `htmlparser2`. A page nested so deeply that conversion overflows the stack (a PDF served as `text/html` parses into tens of thousands of unclosed tags) is converted again with everything nested deeper than 512 levels flattened into its ancestor at that depth. Block elements get a space where they start or end and inline elements don't, so words stay whole. Flattening drops scripts, styles, and all hidden subtrees, including disclosure panels beyond the depth limit. Pages that converted before give the same text, except near the stack limit (roughly 10,000 to 16,000 levels in a worker) where whether a page overflows depends on how warmed up the process is, so the same page can come out flattened on one conversion and not on the next.
 
 Whether a page near the stack limit needs the fallback depends on the stack available, so run conversions of untrusted pages in a worker thread, as a crawler would.
 

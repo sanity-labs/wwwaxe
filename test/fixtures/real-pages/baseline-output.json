@@ -1,5 +1,5 @@
 {
-  "$comment": "SHA-256 of the converter output (core: {core: true}, full: {}) for each fixture, recorded from the build that had the disclosure-panel rules but not yet the linear-time edits, so those edits can show they change nothing with these options.",
+  "$comment": "SHA-256 of the converter output (core: {core: true}, full: {}) for each fixture. Update only the hashes affected by intentional changes to extraction.",
   "outputs": {
     "collapsed-answers/accordion-portfolios.html": {
       "core": "9743cc873cda68e41f6a806fbe007acad673059c28c16d938999e1f59ed8fb51",
@@ -7,7 +7,7 @@
     },
     "collapsed-answers/accordion-pricing-rendered-consent.html": {
       "core": "1e0710001fa73ef5bb4e4a04bb13dc2c12f2eb226462788f43d36127046c0ef1",
-      "full": "2e45d77db51287f1687330881c55227ba8193a3a13d3de322fe4d211973274b6"
+      "full": "8a4f9313cd8fcca10c75ee2312e124fd05a4ee19ef9d610f5797b86ba7e2cf76"
     },
     "collapsed-answers/accordion-pricing-rendered.html": {
       "core": "1e0710001fa73ef5bb4e4a04bb13dc2c12f2eb226462788f43d36127046c0ef1",
@@ -30,12 +30,12 @@
       "full": "7d0eaf05b54561da79a3b003a9d0aa8a6809d5e70e13d4fd5d0d9a4b79c3a7e4"
     },
     "real-pages/hidden-menu-overlay.html": {
-      "core": "4d7b32b0598affd5c1abfb77fd4187a7c073e59af58c38a1e9a54c771869285f",
-      "full": "1e609f776f16eb63d8034825171feca803225ce9109612a143dcb456af289bbd"
+      "core": "0610f48817b54cca2e791ebeb5da56a358d30253b504ae1e86b64eaac6159667",
+      "full": "059bcca96872efd570b6e26ce461e9cfb9be55de708b81e22ea54d365c009233"
     },
     "real-pages/site-builder-plans.html": {
       "core": "84225266f3ff44c9bd264028371cb113a15400a5a385f47d072e3451c37947b4",
-      "full": "ec4e3d8298443361a9be4b1d88e9d3a636d77c0145b77c1bedf4d2ee7e84c88f"
+      "full": "80d6eb9c962fa4d9b27aa7a611b84b9fc733ac90fb642be7690fa439a92d2688"
     },
     "real-pages/skip-link-content.html": {
       "core": "e6b959303e5323b04205e80f3014688ece1e0462ab3167fab00adbd94cfa55cb",
